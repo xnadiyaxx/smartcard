@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f5e63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SmartCard">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<title>EnglishCoach SmartCard</title>
+<style>
+  :root {
+    --paper: #f6f4ef;
+    --card: #ffffff;
+    --ink: #1d2a33;
+    --muted: #5d6b75;
+    --line: #dcd8cf;
+    --accent: #0f5e63;
+    --accent-ink: #ffffff;
+    --now: #ffe9a8;
+    --error: #a3122b;
+    --fs: 17px;
+    --player-h: 132px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.4;
+    padding-bottom: calc(var(--player-h) + env(safe-area-inset-bottom));
+  }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #e0a400; outline-offset: 2px; }
+
+  /* Yläpalkki */
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--accent); color: var(--accent-ink);
+    padding: 8px 10px 8px;
+    padding-top: calc(8px + env(safe-area-inset-top));
+    display: flex; gap: 8px; align-items: center;
+  }
+  header .nav {
+    flex: 0 0 auto; width: 48px; height: 48px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.12);
+    color: #fff; font-size: 20px; line-height: 1;
+  }
+  header .nav:disabled { opacity: .35; cursor: default; }
+  header select {
+    flex: 1 1 auto; min-width: 0; height: 48px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.45); background: #fff; color: var(--ink);
+    padding: 0 10px; font-size: 16px;
+  }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 10px; display: grid; gap: 10px; }
+
+  /* Kuva */
+  .picture {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 6px; text-align: center;
+  }
+  .picture button { border: 0; background: none; padding: 0; display: block; width: 100%; }
+  .picture img { display: block; max-width: 100%; max-height: 44vh; width: auto; height: auto; margin: 0 auto; border-radius: 8px; }
+  .picture .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* Tekstipaneeli */
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .panel h1 { font-size: 18px; margin: 0; padding: 12px 14px 2px; line-height: 1.25; }
+  .panel .fi { color: var(--muted); font-size: 14px; padding: 0 14px 8px; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button {
+    flex: 1; min-height: 48px; border: 0; background: none; font-weight: 600; color: var(--muted);
+    border-bottom: 3px solid transparent;
+  }
+  .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Lauseet */
+  #lines { list-style: none; margin: 0; padding: 6px; font-size: var(--fs); }
+  #lines li.gap { height: 12px; }
+  #lines li button {
+    display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
+    border: 0; background: none; border-radius: 8px; padding: 9px 10px; min-height: 44px; line-height: 1.35;
+  }
+  #lines li button::before { content: "▶"; font-size: .62em; color: var(--accent); opacity: .55; flex: 0 0 auto; transform: translateY(-.15em); }
+  #lines li button:hover { background: #f1efe8; }
+  #lines li.head button { font-weight: 650; color: var(--accent); }
+  #lines li.now button { background: var(--now); }
+  #lines li.now button::before { opacity: 1; }
+
+  /* Sanasto */
+  .vocab-tools { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; font-size: var(--fs); table-layout: fixed; }
+  th:nth-child(1) { width: 28%; } th:nth-child(2) { width: 32%; }
+  th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 12px; border-bottom: 1px solid #ece9e1; vertical-align: top; overflow-wrap: anywhere; }
+  td.ipa { color: #3b4a55; }
+  td.missing { color: var(--error); }
+  table.hide-fi .col-fi { display: none; }
+  .count { color: var(--muted); font-size: 13px; padding: 8px 12px; }
+
+  label.check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 15px; }
+  label.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+  /* Soitin */
+  .player {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: var(--card); border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 14px rgba(29,42,51,.08);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+  .player .inner { max-width: 1280px; margin: 0 auto; }
+  .player .row { display: flex; align-items: center; gap: 8px; }
+  .player .main-btn {
+    flex: 0 0 auto; min-width: 104px; height: 52px; border-radius: 12px; border: 0;
+    background: var(--accent); color: #fff; font-weight: 650; font-size: 17px;
+  }
+  .player .small-btn {
+    flex: 0 0 auto; width: 52px; height: 52px; border-radius: 12px;
+    border: 1px solid var(--line); background: #fff; font-size: 18px;
+  }
+  .player input[type=range] { flex: 1 1 auto; min-width: 0; height: 44px; accent-color: var(--accent); }
+  .player .time { flex: 0 0 auto; min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; }
+  .player .options { flex-wrap: wrap; gap: 2px 16px; margin-top: 2px; }
+  .player .options select { height: 36px; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 0 6px; }
+  .player .options .font { margin-left: auto; display: flex; gap: 6px; }
+  .player .options .font button:not(.lock-btn) { width: 44px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  #error { color: var(--error); font-size: 14px; margin-top: 4px; }
+  #error:empty { display: none; }
+
+  /* Koko näytön kuva */
+  #zoom {
+    position: fixed; inset: 0; z-index: 50; background: rgba(12,18,22,.96);
+    display: none; overflow: auto; -webkit-overflow-scrolling: touch;
+  }
+  #zoom.open { display: block; }
+  #zoom img { display: block; margin: 0 auto; max-width: none; }
+  #zoom.fit img { max-width: 100%; max-height: 100vh; width: auto; height: auto; position: absolute; inset: 0; margin: auto; }
+  #zoom .bar { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 10px; display: flex; gap: 8px; z-index: 51; }
+  #zoom .bar button { height: 48px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.5); background: rgba(0,0,0,.55); color: #fff; }
+
+  [hidden] { display: none !important; }
+
+  /* Lukitusnäkymä */
+  body.locked header, body.locked main, body.locked .player { display: none; }
+  body.locked { padding-bottom: 0; }
+  #lock { min-height: 100vh; display: none; align-items: center; justify-content: center; padding: 20px; }
+  body.locked #lock { display: flex; }
+  #lock form { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  #lock h1 { font-size: 22px; margin: 0 0 4px; color: var(--accent); }
+  #lock p { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
+  #lock label.pw { display: block; font-weight: 600; margin-bottom: 4px; }
+  #lock input[type=password] { width: 100%; height: 50px; border: 1px solid #b9b4a8; border-radius: 10px; padding: 0 12px; font-size: 17px; }
+  #lock button { width: 100%; height: 52px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 650; font-size: 17px; }
+  #lock button:disabled { opacity: .5; }
+  #lockStatus { margin-top: 10px; font-size: 15px; min-height: 1.4em; color: var(--muted); }
+  #lockStatus.error { color: var(--error); }
+  .player .options .lock-btn { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+
+  @media (min-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    .picture { position: sticky; top: 74px; }
+    .picture img { max-height: calc(100vh - 74px - var(--player-h) - 60px); }
+    :root { --player-h: 112px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #lines li button { transition: background-color .15s; }
+  }
+</style>
+</head>
+<body class="locked">
+
+<div id="lock">
+  <form id="lockForm" autocomplete="off">
+    <h1>EnglishCoach SmartCard</h1>
+    <p>Aineisto on salattu. Anna salasana avataksesi kortit.</p>
+    <label class="pw" for="password">Salasana</label>
+    <input type="password" id="password" autocomplete="current-password" required>
+    <label class="check"><input type="checkbox" id="remember"> Muista tällä laitteella</label>
+    <button type="submit" id="unlock">Avaa</button>
+    <div id="lockStatus" role="status">Ladataan aineistoa…</div>
+  </form>
+</div>
+
+<header>
+  <button class="nav" id="prev" aria-label="Edellinen kortti">◀</button>
+  <select id="cardSelect" aria-label="Valitse kortti"></select>
+  <button class="nav" id="next" aria-label="Seuraava kortti">▶</button>
+</header>
+
+<main>
+  <section class="picture">
+    <button id="imageButton" aria-label="Näytä kuva koko näytöllä">
+      <img id="cardImage" alt="">
+    </button>
+    <div class="hint">Napauta kuvaa nähdäksesi sen koko näytöllä</div>
+  </section>
+
+  <section class="panel">
+    <h1 id="title"></h1>
+    <div class="fi" id="titleFi"></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabLines" aria-selected="true" aria-controls="paneLines">Lauseet</button>
+      <button role="tab" id="tabVocab" aria-selected="false" aria-controls="paneVocab">Sanasto</button>
+    </div>
+
+    <div id="paneLines" role="tabpanel" aria-labelledby="tabLines">
+      <ul id="lines"></ul>
+    </div>
+
+    <div id="paneVocab" role="tabpanel" aria-labelledby="tabVocab" hidden>
+      <div class="vocab-tools">
+        <label class="check"><input type="checkbox" id="showFi"> Näytä suomennokset</label>
+        <label class="check"><input type="checkbox" id="alpha"> Aakkosjärjestys</label>
+      </div>
+      <table id="vocabTable">
+        <thead><tr><th>Englanti</th><th>IPA (US)</th><th class="col-fi">Suomeksi</th></tr></thead>
+        <tbody id="vocabBody"></tbody>
+      </table>
+      <div class="count" id="vocabCount"></div>
+    </div>
+  </section>
+</main>
+
+<div class="player">
+  <div class="inner">
+    <div class="row">
+      <button class="main-btn" id="play">▶ Toista</button>
+      <button class="small-btn" id="restart" aria-label="Aloita kortti alusta" title="Alusta">⏮</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Kortin aikajana">
+      <span class="time" id="time">0:00</span>
+    </div>
+    <div class="row options">
+      <label class="check"><input type="checkbox" id="loop"> Jatkuva</label>
+      <label class="check"><input type="checkbox" id="autoplay"> Autom. toisto</label>
+      <label class="check" title="Lause soi, sitten tauko omaa toistoa varten"><input type="checkbox" id="shadow"> Varjostus</label>
+      <label class="check">Nopeus
+        <select id="speed">
+          <option value="0.85">0,85×</option>
+          <option value="0.95">0,95×</option>
+          <option value="1">1,00×</option>
+        </select>
+      </label>
+      <span class="font">
+        <button id="fontDown" aria-label="Pienennä tekstiä">A−</button>
+        <button id="fontUp" aria-label="Suurenna tekstiä">A+</button>
+        <button class="lock-btn" id="lockNow" title="Unohda salasana tällä laitteella ja lukitse">Lukitse</button>
+      </span>
+    </div>
+    <div id="error" role="alert"></div>
+  </div>
+</div>
+
+<div id="zoom" class="fit" aria-hidden="true">
+  <div class="bar">
+    <button id="zoomToggle">Suurenna</button>
+    <button id="zoomClose">Sulje</button>
+  </div>
+  <img id="zoomImage" alt="">
+</div>
+
+<script>
+function startApp(DATA) {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var errorBox = $("error");
+
+  if (!DATA || !DATA.cards || !DATA.cards.length) {
+    errorBox.textContent = "Salatusta aineistosta ei löytynyt kortteja.";
+    return;
+  }
+
+  var cards = DATA.cards;
+
+  // ------------------------------------------------------------ Asetukset
+  var STORE_KEY = "englishcoach-smartcard-v1";
+  var state = { card: cards[0].id, loop: false, autoplay: true, shadow: false, speed: 1, showFi: true, alpha: false, fontSize: 17, tab: "lines" };
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      Object.keys(state).forEach(function (k) { if (typeof saved[k] === typeof state[k]) state[k] = saved[k]; });
+    }
+  } catch (e) { /* muisti ei ole käytettävissä: jatketaan oletuksilla */ }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ei haittaa */ }
+  }
+
+  // ------------------------------------------------------------ Ääni
+  var audio = new Audio();
+  audio.preload = "auto";
+  audio.src = DATA.audio;
+
+  var current = null;        // valittu kortti
+  var timed = [];            // kortin rivit, joilla on aikakoodi: {s, e, el}
+  var nowEl = null;          // korostettu rivi
+  var kind = "none";         // none | card | line | shadow
+  var lineIndex = 0;
+  var rangeEnd = 0;
+  var pendingSeek = null;    // kelaus odottaa äänen latautumista
+  var guardUntil = 0;        // kelauksen jälkeen loppukohtaa ei tarkisteta hetkeen
+  var ticker = null;
+  var gapTimer = null;
+  var inGap = false;
+  var paused = false;
+  var seeking = false;
+
+  function setPlaying(on) {
+    $("play").textContent = on ? "⏸ Tauko" : "▶ Toista";
+  }
+
+  function fmt(sec) {
+    sec = Math.max(0, Math.round(sec));
+    return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  }
+
+  function startTicker() {
+    if (ticker === null) ticker = setInterval(tick, 30);
+  }
+  function stopTicker() {
+    if (ticker !== null) { clearInterval(ticker); ticker = null; }
+  }
+
+  function playRange(start, end) {
+    errorBox.textContent = "";
+    rangeEnd = end;
+    guardUntil = performance.now() + 300;
+    if (audio.readyState >= 1) {
+      pendingSeek = null;
+      audio.muted = false;
+      audio.currentTime = start;
+    } else {
+      // Ääni ei ole vielä latautunut: käynnistetään mykistettynä ja kelataan, kun kesto on tiedossa.
+      pendingSeek = start;
+      audio.muted = true;
+    }
+    audio.playbackRate = state.speed;
+    var p = audio.play();
+    if (p && p.catch) p.catch(function (err) {
+      if (err && err.name === "AbortError") return; // uusi toistokomento keskeytti edellisen
+      stopPlayback();
+      errorBox.textContent = "Ääntä ei voitu käynnistää. Napauta Toista-painiketta uudelleen.";
+    });
+    setPlaying(true);
+    startTicker();
+  }
+
+  audio.addEventListener("loadedmetadata", function () {
+    if (pendingSeek !== null) {
+      audio.currentTime = pendingSeek;
+      pendingSeek = null;
+      audio.muted = false;
+      guardUntil = performance.now() + 300;
+    }
+    if (current && isFinite(audio.duration) && current.e > audio.duration + 0.1) {
+      stopPlayback();
+      errorBox.textContent = "Kortin " + current.id + " loppuaika on äänitiedoston keston ulkopuolella.";
+    }
+  });
+
+  audio.addEventListener("error", function () {
+    stopPlayback();
+    errorBox.textContent = "Äänitiedostoa ei voitu avata: " + DATA.audio;
+  });
+
+  audio.addEventListener("ended", function () {
+    if (kind !== "none" && !inGap) rangeEnded();
+  });
+
+  function tick() {
+    if (kind === "none" || inGap || paused || pendingSeek !== null) return;
+    var t = audio.currentTime;
+
+    if (performance.now() >= guardUntil && t >= rangeEnd) {
+      audio.pause();
+      rangeEnded();
+      return;
+    }
+
+    if (current) {
+      var len = current.e - current.s;
+      if (!seeking) $("seek").value = String(Math.round(1000 * Math.min(1, Math.max(0, (t - current.s) / len))));
+      $("time").textContent = "−" + fmt(current.e - t);
+    }
+
+    if (kind === "card") {
+      for (var i = 0; i < timed.length; i++) {
+        if (t >= timed[i].s && t < timed[i].e) { highlight(timed[i].el); break; }
+      }
+    }
+  }
+
+  function rangeEnded() {
+    if (kind === "card") {
+      if (state.loop && current) playRange(current.s, current.e);
+      else stopPlayback();
+    } else if (kind === "line") {
+      if (state.loop) startGap(600);
+      else stopPlayback();
+    } else if (kind === "shadow") {
+      var l = timed[lineIndex];
+      startGap((l.e - l.s) * 1000 * 1.2 / state.speed + 400);
+    } else {
+      stopPlayback();
+    }
+  }
+
+  function startGap(ms) {
+    inGap = true;
+    clearTimeout(gapTimer);
+    gapTimer = setTimeout(gapElapsed, ms);
+  }
+
+  function gapElapsed() {
+    gapTimer = null;
+    if (!inGap || kind === "none") return;
+    inGap = false;
+    if (kind === "shadow") {
+      lineIndex++;
+      if (lineIndex >= timed.length) {
+        if (!state.loop) { stopPlayback(); return; }
+        lineIndex = 0;
+      }
+    }
+    playCurrentLine();
+  }
+
+  function playCurrentLine() {
+    var l = timed[lineIndex];
+    if (!l) { stopPlayback(); return; }
+    inGap = false;
+    highlight(l.el);
+    playRange(l.s, l.e);
+  }
+
+  function stopPlayback() {
+    clearTimeout(gapTimer); gapTimer = null;
+    stopTicker();
+    audio.pause();
+    kind = "none"; inGap = false; paused = false; pendingSeek = null;
+    setPlaying(false);
+    highlight(null);
+    $("seek").value = "0";
+    if (current) $("time").textContent = fmt(current.e - current.s);
+  }
+
+  function startDefault() {
+    if (!current) return;
+    clearTimeout(gapTimer); gapTimer = null;
+    paused = false; inGap = false;
+    if (state.shadow && timed.length) {
+      kind = "shadow"; lineIndex = 0; playCurrentLine();
+    } else {
+      kind = "card"; playRange(current.s, current.e);
+    }
+  }
+
+  function playPause() {
+    if (kind === "none") { startDefault(); return; }
+    if (paused) {
+      paused = false;
+      setPlaying(true);
+      if (inGap) { gapTimer = setTimeout(gapElapsed, 500); }
+      else {
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () {});
+        startTicker();
+      }
+    } else {
+      paused = true;
+      setPlaying(false);
+      if (inGap) { clearTimeout(gapTimer); gapTimer = null; }
+      else audio.pause();
+    }
+  }
+
+  function playLine(index) {
+    clearTimeout(gapTimer); gapTimer = null;
+    paused = false;
+    kind = state.shadow ? "shadow" : "line";
+    lineIndex = index;
+    playCurrentLine();
+  }
+
+  function seekTo(fraction) {
+    if (!current) return;
+    fraction = Math.min(0.999, Math.max(0, fraction));
+    clearTimeout(gapTimer); gapTimer = null;
+    inGap = false; paused = false;
+    kind = "card";
+    playRange(current.s + (current.e - current.s) * fraction, current.e);
+  }
+
+  function highlight(el) {
+    if (nowEl === el) return;
+    if (nowEl) nowEl.classList.remove("now");
+    nowEl = el;
+    if (el) {
+      el.classList.add("now");
+      if (state.tab === "lines") {
+        var r = el.getBoundingClientRect();
+        var top = document.querySelector("header").offsetHeight + 8;
+        var bottom = window.innerHeight - document.querySelector(".player").offsetHeight - 8;
+        if (r.top < top || r.bottom > bottom) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ Kortin näyttäminen
+  function cardIndex(id) {
+    for (var i = 0; i < cards.length; i++) if (cards[i].id === id) return i;
+    return 0;
+  }
+
+  function showCard(id, fromUser) {
+    stopPlayback();                       // edellinen ääni pysähtyy ensin
+    var index = cardIndex(id);
+    current = cards[index];
+    state.card = current.id;
+    save();
+
+    $("cardSelect").value = String(current.id);
+    $("prev").disabled = index === 0;
+    $("next").disabled = index === cards.length - 1;
+
+    $("title").textContent = "Card " + current.id + ". " + current.title;
+    $("titleFi").textContent = current.fi || "";
+
+    var img = $("cardImage");
+    img.width = current.w; img.height = current.h;
+    img.alt = "Kuvakortti " + current.id + ": " + current.title;
+    img.src = current.img;
+
+    // Lauseet
+    var list = $("lines");
+    list.textContent = "";
+    timed = [];
+    current.lines.forEach(function (line) {
+      var li = document.createElement("li");
+      if (line.k === "b") { li.className = "gap"; list.appendChild(li); return; }
+      if (line.k === "h" || line.k === "s") li.className = "head";
+      var b = document.createElement("button");
+      b.type = "button";
+      b.appendChild(document.createElement("span")).textContent = line.t;
+      var n = timed.length;
+      b.addEventListener("click", function () { playLine(n); });
+      li.appendChild(b);
+      list.appendChild(li);
+      timed.push({ s: line.s, e: line.e, el: li });
+    });
+
+    renderVocab();
+    $("time").textContent = fmt(current.e - current.s);
+    window.scrollTo(0, 0);
+
+    // Selaimet sallivat äänen vain käyttäjän napautuksesta, joten sivun avautuessa ei toisteta.
+    if (fromUser && state.autoplay) startDefault();
+  }
+
+  function renderVocab() {
+    var body = $("vocabBody");
+    body.textContent = "";
+    var rows = current.vocab.slice();
+    if (state.alpha) rows.sort(function (a, b) { return a[0].localeCompare(b[0], "en", { sensitivity: "base" }); });
+    var missing = 0;
+    rows.forEach(function (v) {
+      var tr = document.createElement("tr");
+      var has = v[1] || v[2];
+      if (!has) missing++;
+      [[v[0], ""], [has ? v[1] : "Ei sanastossa", has ? "ipa" : "missing"], [has ? v[2] : "Ei sanastossa", "col-fi" + (has ? "" : " missing")]].forEach(function (c) {
+        var td = document.createElement("td");
+        td.textContent = c[0];
+        if (c[1]) td.className = c[1];
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    $("vocabTable").classList.toggle("hide-fi", !state.showFi);
+    $("vocabCount").textContent = rows.length + " sanaa" + (missing ? " · " + missing + " ei sanastossa" : "");
+  }
+
+  function setTab(tab) {
+    state.tab = tab;
+    var lines = tab === "lines";
+    $("tabLines").setAttribute("aria-selected", String(lines));
+    $("tabVocab").setAttribute("aria-selected", String(!lines));
+    $("paneLines").hidden = !lines;
+    $("paneVocab").hidden = lines;
+    save();
+  }
+
+  function setFont(px) {
+    state.fontSize = Math.min(30, Math.max(13, px));
+    document.documentElement.style.setProperty("--fs", state.fontSize + "px");
+    save();
+  }
+
+  // ------------------------------------------------------------ Käyttöliittymän kytkennät
+  var select = $("cardSelect");
+  cards.forEach(function (c) {
+    var o = document.createElement("option");
+    o.value = String(c.id);
+    o.textContent = c.id + " – " + c.title;
+    select.appendChild(o);
+  });
+  select.addEventListener("change", function () { showCard(Number(select.value), true); });
+  $("prev").addEventListener("click", function () { var i = cardIndex(state.card); if (i > 0) showCard(cards[i - 1].id, true); });
+  $("next").addEventListener("click", function () { var i = cardIndex(state.card); if (i < cards.length - 1) showCard(cards[i + 1].id, true); });
+
+  $("play").addEventListener("click", playPause);
+  $("restart").addEventListener("click", function () { stopPlayback(); startDefault(); });
+
+  var seek = $("seek");
+  seek.addEventListener("input", function () { seeking = true; });
+  seek.addEventListener("change", function () { seeking = false; seekTo(Number(seek.value) / 1000); });
+
+  function bindCheck(id, key, after) {
+    var el = $(id);
+    el.checked = state[key];
+    el.addEventListener("change", function () { state[key] = el.checked; save(); if (after) after(); });
+  }
+  bindCheck("loop", "loop");
+  bindCheck("autoplay", "autoplay");
+  bindCheck("shadow", "shadow");
+  bindCheck("showFi", "showFi", renderVocab);
+  bindCheck("alpha", "alpha", renderVocab);
+
+  var speed = $("speed");
+  speed.value = String(state.speed);
+  if (speed.selectedIndex < 0) { speed.value = "1"; state.speed = 1; }
+  speed.addEventListener("change", function () {
+    state.speed = Number(speed.value);
+    audio.playbackRate = state.speed;
+    save();
+  });
+
+  $("fontUp").addEventListener("click", function () { setFont(state.fontSize + 2); });
+  $("fontDown").addEventListener("click", function () { setFont(state.fontSize - 2); });
+  $("tabLines").addEventListener("click", function () { setTab("lines"); });
+  $("tabVocab").addEventListener("click", function () { setTab("vocab"); });
+
+  // Koko näytön kuva
+  var zoom = $("zoom");
+  function closeZoom() { zoom.classList.remove("open"); zoom.setAttribute("aria-hidden", "true"); }
+  $("imageButton").addEventListener("click", function () {
+    $("zoomImage").src = current.img;
+    $("zoomImage").alt = $("cardImage").alt;
+    zoom.classList.add("fit");
+    $("zoomToggle").textContent = "Suurenna";
+    zoom.classList.add("open");
+    zoom.setAttribute("aria-hidden", "false");
+  });
+  $("zoomClose").addEventListener("click", closeZoom);
+  $("zoomToggle").addEventListener("click", function () {
+    var fit = zoom.classList.toggle("fit");
+    $("zoomToggle").textContent = fit ? "Suurenna" : "Sovita";
+  });
+  $("zoomImage").addEventListener("click", function () { if (zoom.classList.contains("fit")) closeZoom(); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closeZoom(); return; }
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    if (e.key === " " && tag !== "BUTTON") { e.preventDefault(); playPause(); }
+    else if (e.key === "ArrowLeft" && e.altKey) { $("prev").click(); }
+    else if (e.key === "ArrowRight" && e.altKey) { $("next").click(); }
+  });
+
+  // Soittimen korkeus vaihtelee rivityksen mukaan: varataan sivun alareunaan saman verran tilaa.
+  function fitPlayer() {
+    document.documentElement.style.setProperty("--player-h", document.querySelector(".player").offsetHeight + "px");
+  }
+  window.addEventListener("resize", fitPlayer);
+
+  // ------------------------------------------------------------ Käynnistys
+  setFont(state.fontSize);
+  setTab(state.tab === "vocab" ? "vocab" : "lines");
+  showCard(state.card, false);
+  fitPlayer();
+}
+</script>
+<script>
+(function () {
+  "use strict";
+
+  var KEY_STORE = "englishcoach-smartcard-key-v1";
+  var $ = function (id) { return document.getElementById(id); };
+  var statusEl = $("lockStatus");
+  var ready = false;
+
+  function say(text, isError) { statusEl.textContent = text; statusEl.className = isError ? "error" : ""; }
+  function b64(bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s); }
+  function unb64(text) { var s = atob(text), out = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; }
+  function forget() { try { localStorage.removeItem(KEY_STORE); } catch (e) { /* ei haittaa */ } }
+
+  $("lockNow").addEventListener("click", function () { forget(); location.reload(); });
+
+  if (!window.crypto || !crypto.subtle) {
+    say("Salattu versio toimii vain suojatussa verkko-osoitteessa (https).", true);
+    $("unlock").disabled = true;
+    return;
+  }
+
+  // Salattu paketti haetaan heti, jotta se on valmiina, kun salasana on kirjoitettu.
+  var packagePromise = fetch("aineisto.enc").then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.arrayBuffer();
+  }).then(function (buf) {
+    var bytes = new Uint8Array(buf);
+    if (bytes.length < 53 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "ECSC1") throw new Error("tuntematon tiedostomuoto");
+    return {
+      salt: bytes.subarray(5, 21),
+      iterations: new DataView(buf).getUint32(21),
+      iv: bytes.subarray(25, 37),
+      cipher: bytes.subarray(37)
+    };
+  });
+
+  packagePromise.then(function () {
+    ready = true;
+    say("");
+    tryRemembered();
+  }, function (e) {
+    $("unlock").disabled = true;
+    say(location.protocol === "file:"
+      ? "Salattu versio toimii vain verkko-osoitteesta (https). Omalla koneella voit käyttää salaamatonta index.html-tiedostoa."
+      : "Tiedostoa aineisto.enc ei voitu ladata (" + e.message + ").", true);
+  });
+
+  function deriveBits(password, pkg) {
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"])
+      .then(function (km) {
+        return crypto.subtle.deriveBits({ name: "PBKDF2", salt: pkg.salt, iterations: pkg.iterations, hash: "SHA-256" }, km, 256);
+      }).then(function (bits) { return new Uint8Array(bits); });
+  }
+
+  // Avaa paketin avaimella. Väärä avain aiheuttaa virheen (AES-GCM tarkistaa eheyden).
+  function openWith(keyBytes) {
+    return packagePromise.then(function (pkg) {
+      return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]).then(function (key) {
+        return crypto.subtle.decrypt({ name: "AES-GCM", iv: pkg.iv }, key, pkg.cipher);
+      });
+    }).then(function (plainBuf) {
+      var plain = new Uint8Array(plainBuf);
+      var indexLen = new DataView(plainBuf).getUint32(0);
+      var index = JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + indexLen)));
+      var base = 4 + indexLen;
+      var urls = {}, data = null;
+      index.files.forEach(function (f) {
+        var part = plain.subarray(base + f.offset, base + f.offset + f.length);
+        if (f.name === "data.json") data = JSON.parse(new TextDecoder().decode(part));
+        else urls[f.name] = URL.createObjectURL(new Blob([part], { type: f.type }));
+      });
+      if (!data) throw new Error("data.json puuttuu paketista");
+      data.audio = urls[data.audio];
+      data.cards.forEach(function (c) { c.img = urls[c.img]; });
+      return data;
+    });
+  }
+
+  function show(data) {
+    $("password").value = "";
+    document.body.classList.remove("locked");
+    startApp(data);
+  }
+
+  function tryRemembered() {
+    var stored = null;
+    try { stored = localStorage.getItem(KEY_STORE); } catch (e) { /* ei muistia */ }
+    if (!stored) { $("password").focus(); return; }
+    say("Avataan…");
+    openWith(unb64(stored)).then(show, function () {
+      forget(); // aineisto on salattu uudelleen eri salasanalla
+      say("Anna salasana uudelleen.");
+      $("password").focus();
+    });
+  }
+
+  $("lockForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!ready) return;
+    var password = $("password").value;
+    if (!password) return;
+
+    $("unlock").disabled = true;
+    say("Avataan…");
+
+    packagePromise.then(function (pkg) { return deriveBits(password, pkg); }).then(function (keyBytes) {
+      return openWith(keyBytes).then(function (data) {
+        if ($("remember").checked) {
+          try { localStorage.setItem(KEY_STORE, b64(keyBytes)); } catch (err) { /* ei haittaa */ }
+        }
+        show(data);
+      });
+    }).catch(function () {
+      $("unlock").disabled = false;
+      say("Väärä salasana.", true);
+      $("password").select();
+    });
+  });
+})();
+</script>
+</body>
+</html>
